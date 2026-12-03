@@ -370,11 +370,13 @@ function renderGin() {
   $('tr').innerHTML = ts.map(t => `<li><button data-tr="${esc(t.id)}" aria-pressed="${t.id === trSel}">${foto(t, 'tf')}<span>${esc(t.name)}<small>${CLS[t.cls]} · nível até ${t.ordem}</small></span></button></li>`).join('');
   const t = ts.find(x => x.id === trSel);
   if (!t) return;
-  const top = Object.values(A.res).filter(r => !$('lend').checked || !LEND.has(r.id)).map(r => [r, r.treinadores[t.id]]).sort((a, b) => b[1].frac - a[1].frac || b[1].margem - a[1].margem).slice(0, 15);
+  // Só Pokémon da região do treinador ou de uma anterior (nº da Pokédex nacional: Kanto até 151, Johto até 251).
+  const ateDex = { kanto: 151, johto: 251 }[t.region] || 386;
+  const top = Object.values(A.res).filter(r => r.id <= ateDex && (!$('lend').checked || !LEND.has(r.id))).map(r => [r, r.treinadores[t.id]]).sort((a, b) => b[1].frac - a[1].frac || b[1].margem - a[1].margem).slice(0, 15);
   $('gdet').innerHTML = `<h2 class="dh">${foto(t, 'tfg')}${esc(t.name)}</h2>
     <p class="note">${CLS[t.cls]} de ${REG[t.region]}${t.times.length > 1 ? `. Tem ${t.times.length} times possíveis (muda conforme o seu inicial); a nota é a média.` : '.'}</p>
     <div class="party">${t.times[0].map(p => `<span class="chip" style="cursor:default">${dots(p.dex)}${esc(sp(p.dex).name)} <small>Nv. ${p.lv}</small></span>`).join('')}</div>
-    <h3>Melhores counters</h3>
+    <h3>Melhores counters</h3>${ateDex < 386 ? `<p class="note">Só Pokémon de ${t.region === 'kanto' ? 'Kanto' : 'Kanto e Johto'} (até o nº ${ateDex}).</p>` : ''}
     <div class="scroll"><table><thead><tr><th>Pokémon</th><th class="num">Vence</th><th class="num">Folga</th><th>Golpes contra este time</th></tr></thead><tbody>
     ${top.map(([r, g]) => `<tr><td>${dots(r.id)} ${esc(sp(r.id).name)}</td><td class="num">${g.vence}/${g.total}</td><td class="num">${pct(g.margem)}</td><td><div class="mv">${(g.golpes || []).map(x => mvTag(x, r.id)).join('')}</div></td></tr>`).join('')}
     </tbody></table></div>`;
