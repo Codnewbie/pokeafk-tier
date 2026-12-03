@@ -140,7 +140,7 @@ nav a{padding:10px 12px;font-size:16px}
 </header>
 <main>
   <div class="ctl golpes" id="golpes"><div class="grupo"><span id="r-modo">Golpes</span><div class="regs" id="modo" role="group" aria-labelledby="r-modo">
-    <button data-v="natural">Naturais</button><button data-v="loja">+ HM da loja</button><button data-v="tm">+ Todos os TMs</button>
+    <button data-v="natural">Naturais</button><button data-v="tm">+ HMs e TMs</button>
   </div></div><p class="note" id="modonota"></p></div>
   <section id="v-tier" aria-labelledby="n-tier">
     <div class="ctl">
@@ -187,7 +187,7 @@ nav a{padding:10px 12px;font-size:16px}
 
   <details>
     <summary>Como a análise é feita</summary>
-    <p>Golpes: <b>Naturais</b> = só os aprendidos por nível. <b>+ HM da loja</b> = soma as 7 HMs de dano vendidas no 2º andar da Loja de Celadon (compra garantida com ₽, uso único). <b>+ Todos os TMs</b> = soma também os 20 TMs da TM Box (sorteio, 5% cada), os 20 da Mini TM Box e os 3 TMs de soco do Dojo de Saffron (só um, na missão 34): mostra o teto do Pokémon. Quem aprende cada TM/HM é a lista da Poképédia. Para cada Pokémon escolhemos os 4 golpes que mais causam dano contra todas as espécies; contra cada líder, os 4 melhores contra o time dele. Focus Punch conta com a chance de falhar (o Pokémon apanha durante a concentração).</p>
+    <p>Golpes: <b>Naturais</b> = só os aprendidos por nível. <b>+ HMs e TMs</b> = soma as 7 HMs de dano vendidas no 2º andar da Loja de Celadon (compra garantida com ₽, uso único) e os 20 TMs da TM Box (sorteio, 5% cada), os 20 da Mini TM Box e os 3 TMs de soco do Dojo de Saffron (só um, na missão 34): mostra o teto do Pokémon. Quem aprende cada TM/HM é a lista da Poképédia. Para cada Pokémon escolhemos os 4 golpes que mais causam dano contra todas as espécies; contra cada líder, os 4 melhores contra o time dele. Focus Punch conta com a chance de falhar (o Pokémon apanha durante a concentração).</p>
     <p>Dano: fórmula da 3ª geração, STAB 1,5×, tabela de tipos do jogo, precisão e a recarga de cada golpe. O intervalo entre golpes vai de 2 s a 0,7 s conforme a Velocidade; a fórmula exata do jogo não é pública, então é uma estimativa.</p>
     <p>Confronto 1x1 no mesmo nível: vence quem derruba o outro primeiro. O 1x1 contra todos é contra quantas das 385 outras espécies ele vence (entra no Geral). Ginásio/Liga: fração do time do treinador que ele vence; a folga é a média de quão folgada é cada vitória (50% = empate). Não contam status, clima, desvios nem Mega Evolução.</p>
     <p>Bom para farmar: média de vitórias contra os Pokémon de todas as caças, com cada caça pesando pelo ₽ por abate dela. Segue as faixas do guia de caça: nas faixas 4 a 6 (nível 36+) os selvagens vêm em bandos de 2 ou 3, esquivam 30% a 50% de projéteis, feixes, investidas, cones, círculos, áreas e saltos, e cada um bate 25% a 17% do normal. Golpe que acerta vários tira 75% em cada um (contamos o bando médio de 2,5; feixe pega menos). Corpo a corpo e golpes que seguem o alvo nunca são esquivados. Os golpes para farm são escolhidos para a faixa 6, onde fica quase toda caça.</p>
@@ -211,11 +211,10 @@ const CRIT = { geral: 'Geral (1x1 + ginásios + Liga)', ginasios: 'Todos os gin�
 for (const [k, n] of [['kanto', 'Kanto'], ['johto', 'Johto'], ['hoenn', 'Hoenn']]) Object.assign(CRIT, { ['geral-' + k]: `Geral em ${n} (1x1 + ginásios + Liga de ${n})`, ['gin-' + k]: `Ginásios de ${n}`, ['liga-' + k]: `Liga de ${n}` });
 CRIT.farm = 'Bom para farmar (vence as caças que mais rendem)';
 let crit = 'geral', treg = '', modo = 'natural';
-const NOME_MODO = { natural: 'naturais', loja: 'naturais + HM da loja', tm: 'naturais + todos os TMs' };
+const NOME_MODO = { natural: 'naturais', tm: 'naturais + HMs e TMs' };
 const NOTA_MODO = {
   natural: 'Só golpes que o Pokémon aprende subindo de nível.',
-  loja: 'Soma as 7 HMs de dano do 2º andar da Loja de Celadon (Cut, Rock Smash, Strength, Surf, Waterfall, Fly, Dive), compradas com ₽ e de uso único.',
-  tm: 'Soma HMs e todos os TMs. Os 20 TMs fortes só saem por sorteio na TM Box (5% cada) e são de uso único: é o teto do Pokémon, não o que você já tem.',
+  tm: 'Soma as 7 HMs de dano da Loja de Celadon (compradas com ₽) e todos os TMs: TM Box (sorteio, 5% cada), Mini TM Box e Dojo de Saffron. Todos de uso único: é o teto do Pokémon, não o que você já tem.',
 };
 const chave = () => !treg || crit === 'farm' ? crit : ({ geral: 'geral-', ginasios: 'gin-', liga: 'liga-' })[crit] + treg;
 const marcar = (id, v) => { for (const b of $(id).querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.v === v); };
@@ -507,7 +506,7 @@ function carregar(m) {
   calcular(m);
 }
 $('modo').addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.dataset.v !== modo) carregar(b.dataset.v); });
-carregar(Calc.MODOS[ler('pkafk-modo')] ? ler('pkafk-modo') : 'natural');
+const m0 = ler('pkafk-modo'); carregar(m0 === 'loja' ? 'tm' : Calc.MODOS[m0] ? m0 : 'natural');
 }
 </script>
 </body>
