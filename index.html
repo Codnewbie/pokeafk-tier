@@ -111,7 +111,7 @@ td.num,th.num{text-align:right}
 details{margin-top:28px;border-top:1.5px solid var(--line);padding-top:12px}
 summary{cursor:pointer;font-weight:700;min-height:44px}
 @media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.row{grid-template-columns:7em minmax(0,1fr) 3em}ul.vs{columns:1}.tier{grid-template-columns:40px minmax(0,1fr)}.tl{font-size:26px}.tL span{font-size:14px}
-nav a{padding:10px 12px;font-size:16px}
+nav{gap:2px}nav a{padding:10px 7px;font-size:15px}
 .ctl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .ctl>.grupo{grid-column:1/-1}
 .ctl .regs button{flex:1 1 auto;padding:8px 6px;font-size:15px;text-align:center}
@@ -136,6 +136,7 @@ nav a{padding:10px 12px;font-size:16px}
     <a href="#tier" id="n-tier">Tier list</a>
     <a href="#ginasios" id="n-ginasios">Ginásios e Liga</a>
     <a href="#farm" id="n-farm">Farm</a>
+    <a href="#dex" id="n-dex">Pokédex</a>
   </nav>
 </header>
 <main>
@@ -183,6 +184,16 @@ nav a{padding:10px 12px;font-size:16px}
     <p class="note">₽ por abate = soma de (chance do drop × preço de venda ao balconista). Com o nível do seu Pokémon preenchido, ficam apagados os Pokémon que só aparecem em caças acima desse nível. Só entram Pokémon que aparecem em alguma caça. Toque num Pokémon para ver os drops dele.</p>
     <h2>O que caçar</h2>
     <div id="ftiers"></div>
+  </section>
+
+  <section id="v-dex" aria-labelledby="n-dex" hidden>
+    <div class="ctl">
+      <label for="dbusca">Buscar<input id="dbusca" type="search" placeholder="Nome ou número" autocomplete="off"></label>
+      <label for="dtipo">Tipo<select id="dtipo"><option value="">Todos os tipos</option></select></label>
+      <label for="dreg">Região<select id="dreg"><option value="">Todas</option><option value="151">Kanto</option><option value="251">Johto</option><option value="386">Hoenn</option></select></label>
+    </div>
+    <p class="note">Toque num Pokémon para ver status, fraquezas, golpes, drops e onde caçar.</p>
+    <div id="dlista" class="chips"></div>
   </section>
 
   <details>
@@ -245,7 +256,7 @@ const ondeCaca = {};
 for (const c of D.cacas) for (const [d] of c.slots) (ondeCaca[d] ||= []).push(c);
 
 $('src').innerHTML = `Dados da <a href="https://pokeafk.io/pokepedia/">Poképédia do pokeAFK</a>, extraídos em ${esc(new Date(D.geradoEm).toLocaleDateString('pt-BR'))}`;
-for (const id of ['tipo', 'ftipo']) $(id).insertAdjacentHTML('beforeend', Object.entries(TIPOS).filter(([k]) => k !== 'crystal').map(([k, [n]]) => `<option value="${k}">${esc(n)}</option>`).join(''));
+for (const id of ['tipo', 'ftipo', 'dtipo']) $(id).insertAdjacentHTML('beforeend', Object.entries(TIPOS).filter(([k]) => k !== 'crystal').map(([k, [n]]) => `<option value="${k}">${esc(n)}</option>`).join(''));
 $('freg').insertAdjacentHTML('beforeend', Object.entries(REG).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join(''));
 
 const celular = matchMedia('(max-width: 900px)');
@@ -328,17 +339,44 @@ function renderTiers() {
 }
 
 // Detalhe só de farm (aberto pelo "O que caçar"): drops, fraquezas e onde ele aparece.
-function renderDetFarm() {
-  const s = sp(sel), l = lucro[sel];
+const cabecalho = id => `<h2 class="dh">${ico(id, 'big')}${esc(sp(id).name)}</h2>
+    <p style="margin:0 0 8px">${dex(id)} ${sp(id).types.map(tyTag).join('')}</p>`;
+const blocoFarm = (id, comFraco = true) => {
+  const s = sp(id), l = lucro[id];
   const fraco = Object.keys(TIPOS).filter(t => t !== 'crystal').map(t => [t, Calc.efetividade(D, t, s.types)]).filter(([, m]) => m > 1).sort((a, b) => b[1] - a[1]);
-  const cacas = (ondeCaca[sel] || []).slice().sort((a, b) => a.levels[0] - b.levels[0]);
-  $('detc').innerHTML = `<h2 class="dh">${ico(sel, 'big')}${esc(s.name)}</h2>
-    <p style="margin:0 0 8px">${dex(sel)} ${s.types.map(tyTag).join('')}</p>
-    <h3>${real(l.total)} por abate</h3>
+  const cacas = (ondeCaca[id] || []).slice().sort((a, b) => a.levels[0] - b.levels[0]);
+  return `<h3>${real(l.total)} por abate</h3>
     <ul class="vs" style="columns:1">${l.itens.map(i => `<li>${esc(i.nome)}: ${(i.chance * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}% × ${real(i.preco)} = <b>${real(i.valor)}</b></li>`).join('') || '<li>Sem drops.</li>'}</ul>
-    <h3>Fraco contra</h3><p style="margin:0">${fraco.map(([t, m]) => `<span style="white-space:nowrap;margin-right:8px">${tyTag(t)}<small>${m}×</small></span>`).join('') || 'Nenhum tipo.'}</p>
+    ${comFraco ? `<h3>Fraco contra</h3><p style="margin:0">${fraco.map(([t, m]) => `<span style="white-space:nowrap;margin-right:8px">${tyTag(t)}<small>${m}×</small></span>`).join('') || 'Nenhum tipo.'}</p>` : ''}
     <h3>Onde caçar</h3><ul class="vs" style="columns:1">${cacas.map(c => `<li>${esc(c.name)} <small class="note">${esc(REG[c.region] || c.region)} · nível ${c.levels[0]}–${c.levels[1]}</small></li>`).join('') || '<li>Não aparece em nenhuma caça.</li>'}</ul>
     <p class="note"><a href="https://pokeafk.io/pokepedia/pokemon/${encodeURIComponent(s.key)}">Ver na Poképédia</a></p>`;
+};
+function renderDetFarm() { $('detc').innerHTML = cabecalho(sel) + blocoFarm(sel); }
+
+// Ficha completa da aba Pokédex.
+const STATUS = [['hp', 'HP'], ['atk', 'Ataque'], ['def', 'Defesa'], ['spa', 'Atq. Esp.'], ['spd', 'Def. Esp.'], ['spe', 'Velocidade']];
+const CAT = { physical: 'físico', special: 'especial', status: 'status' };
+function renderDetDex() {
+  const s = sp(sel), b = s.base, tot = STATUS.reduce((a, [k]) => a + b[k], 0);
+  const mults = Object.keys(TIPOS).filter(t => t !== 'crystal').map(t => [t, Calc.efetividade(D, t, s.types)]);
+  const grupo = (m, nome) => { const ts = mults.filter(([, x]) => x === m); return ts.length ? `<p style="margin:4px 0"><b style="display:inline-block;width:3.5em">${nome}</b>${ts.map(([t]) => tyTag(t)).join(' ')}</p>` : ''; };
+  const golpe = g => { const m = D.golpes[g]; return `${mvTag(g, sel)} <small class="note">${m.power ? 'poder ' + m.power + ' · ' : ''}${CAT[m.category] || m.category}</small>`; };
+  const nivel = s.learnset.slice().sort((a, c) => a[0] - c[0]);
+  const tms = Object.values(D.tms || {}).filter(t => t.dex.includes(+sel));
+  $('detc').innerHTML = cabecalho(sel) + `
+    <h3>Status base</h3>${STATUS.map(([k, n]) => `<div class="row"><span>${n}</span><span class="bar"><b style="width:${Math.min(100, b[k] / 255 * 100).toFixed(1)}%"></b></span><span class="num">${b[k]}</span></div>`).join('')}
+    <div class="row"><span><b>Total</b></span><span></span><span class="num"><b>${tot}</b></span></div>
+    <h3>Dano que leva por tipo</h3>${grupo(4, '4×')}${grupo(2, '2×')}${grupo(0.5, '½×')}${grupo(0.25, '¼×')}${grupo(0, '0×')}
+    <h3>Golpes por nível</h3><ul class="vs" style="columns:1">${nivel.map(([lv, g]) => `<li><span class="note" style="display:inline-block;width:3.5em">Nv. ${lv}</span>${golpe(g)}</li>`).join('') || '<li>Nenhum.</li>'}</ul>
+    <h3>TMs e HMs</h3><ul class="vs" style="columns:1">${tms.map(t => `<li>${golpe(t.move)}</li>`).join('') || '<li>Nenhum.</li>'}</ul>
+    ` + blocoFarm(sel, false);
+}
+
+function renderDex() {
+  const q = $('dbusca').value.trim().toLowerCase(), t = $('dtipo').value, ate = +$('dreg').value || 386;
+  const ate0 = { 151: 0, 251: 151, 386: 251 }[$('dreg').value] || 0;
+  const ids = Object.keys(D.especies).map(Number).filter(id => id > ate0 && id <= ate && (!t || sp(id).types.includes(t)) && (!q || sp(id).name.toLowerCase().includes(q) || String(id) === q.replace(/^#?0*/, ''))).sort((a, c) => a - c);
+  $('dlista').innerHTML = ids.map(id => `<button class="chip" data-id="${id}">${dots(id)}<span class="nm">${esc(sp(id).name)}</span> <small>${dex(id)}</small></button>`).join('') || '<span class="empty">Nenhum Pokémon com esse filtro.</span>';
 }
 
 function renderDet() {
@@ -400,9 +438,9 @@ function renderFarm() {
 }
 
 function rota() {
-  const v = ['tier', 'ginasios', 'farm'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'tier';
-  $('golpes').hidden = v === 'farm'; // no Farm vale o modo escolhido na Tier list
-  for (const k of ['tier', 'ginasios', 'farm']) { $('v-' + k).hidden = k !== v; $('n-' + k).toggleAttribute('aria-current', k === v); if (k === v) $('n-' + k).setAttribute('aria-current', 'page'); }
+  const v = ['tier', 'ginasios', 'farm', 'dex'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'tier';
+  $('golpes').hidden = v === 'farm' || v === 'dex'; // no Farm vale o modo escolhido na Tier list
+  for (const k of ['tier', 'ginasios', 'farm', 'dex']) { $('v-' + k).hidden = k !== v; $('n-' + k).toggleAttribute('aria-current', k === v); if (k === v) $('n-' + k).setAttribute('aria-current', 'page'); }
 }
 
 function pronto(res) {
@@ -446,6 +484,12 @@ $('tr').addEventListener('click', e => { const b = e.target.closest('[data-tr]')
 $('freg').addEventListener('change', renderFarm);
 $('fbusca').addEventListener('input', renderFarm);
 $('ftipo').addEventListener('change', renderFarm);
+for (const k of ['dbusca', 'dtipo', 'dreg']) {
+  $(k).value = ler('pkafk-' + k) || '';
+  $(k).addEventListener(k === 'dbusca' ? 'input' : 'change', () => { guardar('pkafk-' + k, $(k).value); renderDex(); });
+}
+renderDex();
+$('dlista').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; sel = +b.dataset.id; renderDetDex(); abrirDet(true); });
 $('fnivel').value = ler('pkafk-fnivel') || '';
 $('fnivel').addEventListener('input', () => { guardar('pkafk-fnivel', $('fnivel').value); renderFarm(); });
 addEventListener('hashchange', rota);
