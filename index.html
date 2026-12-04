@@ -357,14 +357,15 @@ function renderTiers() {
 // Detalhe só de farm (aberto pelo "O que caçar"): drops, fraquezas e onde ele aparece.
 const cabecalho = id => `<h2 class="dh">${ico(id, 'big')}${esc(sp(id).name)}</h2>
     <p style="margin:0 0 8px">${dex(id)} ${sp(id).types.map(tyTag).join('')}</p>`;
-const blocoFarm = (id, comFraco = true, comOnde = true) => {
+// soFraco: aba XP, sem drops nem "Onde caçar" (o painel dela já lista a XP em cada caça).
+const blocoFarm = (id, comFraco = true, soFraco = false) => {
   const s = sp(id), l = lucro[id];
   const fraco = Object.keys(TIPOS).filter(t => t !== 'crystal').map(t => [t, Calc.efetividade(D, t, s.types)]).filter(([, m]) => m > 1).sort((a, b) => b[1] - a[1]);
   const cacas = (ondeCaca[id] || []).slice().sort((a, b) => a.levels[0] - b.levels[0]);
-  return `<h3>${real(l.total)} por abate</h3>
-    <ul class="vs" style="columns:1">${l.itens.map(i => `<li>${esc(i.nome)}: ${(i.chance * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}% × ${real(i.preco)} = <b>${real(i.valor)}</b></li>`).join('') || '<li>Sem drops.</li>'}</ul>
+  return `${soFraco ? '' : `<h3>${real(l.total)} por abate</h3>
+    <ul class="vs" style="columns:1">${l.itens.map(i => `<li>${esc(i.nome)}: ${(i.chance * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}% × ${real(i.preco)} = <b>${real(i.valor)}</b></li>`).join('') || '<li>Sem drops.</li>'}</ul>`}
     ${comFraco ? `<h3>Fraco contra</h3><p style="margin:0">${fraco.map(([t, m]) => `<span style="white-space:nowrap;margin-right:8px">${tyTag(t)}<small>${m}×</small></span>`).join('') || 'Nenhum tipo.'}</p>` : ''}
-    ${comOnde ? `<h3>Onde caçar</h3><ul class="vs" style="columns:1">${cacas.map(c => `<li>${esc(c.name)} <small class="note">${esc(REG[c.region] || c.region)} · nível ${c.levels[0]}–${c.levels[1]}</small></li>`).join('') || '<li>Não aparece em nenhuma caça.</li>'}</ul>` : ''}
+    ${!soFraco ? `<h3>Onde caçar</h3><ul class="vs" style="columns:1">${cacas.map(c => `<li>${esc(c.name)} <small class="note">${esc(REG[c.region] || c.region)} · nível ${c.levels[0]}–${c.levels[1]}</small></li>`).join('') || '<li>Não aparece em nenhuma caça.</li>'}</ul>` : ''}
     <p class="note"><a href="https://pokeafk.io/pokepedia/pokemon/${encodeURIComponent(s.key)}">Ver na Poképédia</a></p>`;
 };
 function renderDetFarm() { $('detc').innerHTML = cabecalho(sel) + blocoFarm(sel); }
@@ -473,7 +474,7 @@ function renderXp() {
 }
 function renderDetXp() {
   const cs = ondeCaca[sel].slice().sort((a, b) => a.levels[0] - b.levels[0]);
-  $('detc').innerHTML = cabecalho(sel) + `<h3>XP em cada caça</h3><ul class="vs" style="columns:1">${cs.map(c => { const x = xpDe(sel, c); return `<li>${esc(c.name)} <small class="note">${esc(REG[c.region] || c.region)} · nível ${c.levels[0]}–${c.levels[1]}</small>: <b>${xpNum(x.abate)} XP</b>${x.porMin == null ? '' : ' · ' + xpNum(x.porMin) + '/min'}</li>`; }).join('')}</ul>` + blocoFarm(sel, true, false);
+  $('detc').innerHTML = cabecalho(sel) + `<h3>XP em cada caça</h3><ul class="vs" style="columns:1">${cs.map(c => { const x = xpDe(sel, c); return `<li>${esc(c.name)} <small class="note">${esc(REG[c.region] || c.region)} · nível ${c.levels[0]}–${c.levels[1]}</small>: <b>${xpNum(x.abate)} XP</b>${x.porMin == null ? '' : ' · ' + xpNum(x.porMin) + '/min'}</li>`; }).join('')}</ul>` + blocoFarm(sel, true, true);
 }
 
 function rota() {
