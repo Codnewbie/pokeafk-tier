@@ -191,11 +191,14 @@ nav{gap:2px}nav a{padding:10px 7px;font-size:15px}
     <div class="ctl">
       <label for="xpk">Seu Pokémon<select id="xpk"><option value="">Nenhum (só XP por abate)</option></select></label>
       <label for="xreg">Região<select id="xreg"><option value="">Todas as regiões</option></select></label>
+      <label for="xtipo">Fracos contra o tipo<select id="xtipo"><option value="">Qualquer tipo</option></select></label>
       <label for="xnivel">Nível do seu Pokémon<input id="xnivel" type="number" min="1" inputmode="numeric" placeholder="Qualquer" style="width:9em"></label>
+      <label for="xbusca">Buscar<input id="xbusca" type="search" placeholder="Pokémon" autocomplete="off"></label>
     </div>
-    <p class="note">XP por abate = a fórmula do jogo: XP base da espécie × nível ÷ 7 × 0,25 (Chansey e Blissey dão menos; em Johto cada abate dá no mínimo 411). Usa o nível do meio da caça. Com o seu Pokémon escolhido, XP/min = XP ÷ tempo para derrubar cada selvagem com os golpes de farm dele (modo de golpes da Tier list), no nível que você preencher; sem nível, no mesmo nível da caça. Não conta andar nem esperar o bando aparecer: compare as caças entre si, não com o relógio. Bônus (live, Exp. Share) ficam de fora. Com o nível preenchido, saem as caças acima dele.</p>
+    <p class="note">XP por abate = a fórmula do jogo: XP base da espécie × nível ÷ 7 × 0,25 (Chansey e Blissey dão menos; em Johto cada abate dá no mínimo 411), no nível do meio da caça. Cada Pokémon vale o que dá na melhor caça dele na região escolhida e, com o nível preenchido, até esse nível (os que só aparecem acima ficam apagados). Com o seu Pokémon escolhido, vale o XP/min: XP ÷ tempo para derrubar o selvagem com os golpes de farm dele (modo de golpes da Tier list), no nível que você preencher; sem nível, no mesmo nível da caça. Não conta andar nem esperar o bando aparecer: compare entre si, não com o relógio. Bônus (live, Exp. Share) ficam de fora. Toque num Pokémon para ver a XP em cada caça.</p>
     <p class="st" id="xst" role="status"></p>
-    <div class="scroll"><table><thead><tr><th>Caça</th><th class="num">Nível</th><th class="num">XP/abate</th><th class="num">XP/min</th></tr></thead><tbody id="xlista"></tbody></table></div>
+    <h2>O que caçar</h2>
+    <div id="xtiers"></div>
   </section>
 
   <section id="v-dex" aria-labelledby="n-dex" hidden>
@@ -268,7 +271,7 @@ const ondeCaca = {};
 for (const c of D.cacas) for (const [d] of c.slots) (ondeCaca[d] ||= []).push(c);
 
 $('src').innerHTML = `Dados da <a href="https://pokeafk.io/pokepedia/">Poképédia do pokeAFK</a>, extraídos em ${esc(new Date(D.geradoEm).toLocaleDateString('pt-BR'))}`;
-for (const id of ['tipo', 'ftipo', 'dtipo']) $(id).insertAdjacentHTML('beforeend', Object.entries(TIPOS).filter(([k]) => k !== 'crystal').map(([k, [n]]) => `<option value="${k}">${esc(n)}</option>`).join(''));
+for (const id of ['tipo', 'ftipo', 'xtipo', 'dtipo']) $(id).insertAdjacentHTML('beforeend', Object.entries(TIPOS).filter(([k]) => k !== 'crystal').map(([k, [n]]) => `<option value="${k}">${esc(n)}</option>`).join(''));
 for (const id of ['freg', 'xreg']) $(id).insertAdjacentHTML('beforeend', Object.entries(REG).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join(''));
 $('xpk').insertAdjacentHTML('beforeend', Object.keys(D.especies).sort((a, b) => sp(a).name.localeCompare(sp(b).name)).map(id => `<option value="${id}">${esc(sp(id).name)}</option>`).join(''));
 
@@ -354,14 +357,14 @@ function renderTiers() {
 // Detalhe só de farm (aberto pelo "O que caçar"): drops, fraquezas e onde ele aparece.
 const cabecalho = id => `<h2 class="dh">${ico(id, 'big')}${esc(sp(id).name)}</h2>
     <p style="margin:0 0 8px">${dex(id)} ${sp(id).types.map(tyTag).join('')}</p>`;
-const blocoFarm = (id, comFraco = true) => {
+const blocoFarm = (id, comFraco = true, comOnde = true) => {
   const s = sp(id), l = lucro[id];
   const fraco = Object.keys(TIPOS).filter(t => t !== 'crystal').map(t => [t, Calc.efetividade(D, t, s.types)]).filter(([, m]) => m > 1).sort((a, b) => b[1] - a[1]);
   const cacas = (ondeCaca[id] || []).slice().sort((a, b) => a.levels[0] - b.levels[0]);
   return `<h3>${real(l.total)} por abate</h3>
     <ul class="vs" style="columns:1">${l.itens.map(i => `<li>${esc(i.nome)}: ${(i.chance * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}% × ${real(i.preco)} = <b>${real(i.valor)}</b></li>`).join('') || '<li>Sem drops.</li>'}</ul>
     ${comFraco ? `<h3>Fraco contra</h3><p style="margin:0">${fraco.map(([t, m]) => `<span style="white-space:nowrap;margin-right:8px">${tyTag(t)}<small>${m}×</small></span>`).join('') || 'Nenhum tipo.'}</p>` : ''}
-    <h3>Onde caçar</h3><ul class="vs" style="columns:1">${cacas.map(c => `<li>${esc(c.name)} <small class="note">${esc(REG[c.region] || c.region)} · nível ${c.levels[0]}–${c.levels[1]}</small></li>`).join('') || '<li>Não aparece em nenhuma caça.</li>'}</ul>
+    ${comOnde ? `<h3>Onde caçar</h3><ul class="vs" style="columns:1">${cacas.map(c => `<li>${esc(c.name)} <small class="note">${esc(REG[c.region] || c.region)} · nível ${c.levels[0]}–${c.levels[1]}</small></li>`).join('') || '<li>Não aparece em nenhuma caça.</li>'}</ul>` : ''}
     <p class="note"><a href="https://pokeafk.io/pokepedia/pokemon/${encodeURIComponent(s.key)}">Ver na Poképédia</a></p>`;
 };
 function renderDetFarm() { $('detc').innerHTML = cabecalho(sel) + blocoFarm(sel); }
@@ -434,34 +437,43 @@ function renderGin() {
 }
 
 // Caças que o seu Pokémon encara sem dificuldade: na região escolhida e com selvagens até o nível dele.
-const cacaOk = c => !$('freg').value || c.region === $('freg').value;
-const acima = c => c.levels[1] > (+$('fnivel').value || Infinity);
+// p = prefixo dos filtros da aba: 'f' (Farm) ou 'x' (XP).
+const cacaOk = (p, c) => !$(p + 'reg').value || c.region === $(p + 'reg').value;
+const acima = (p, c) => c.levels[1] > (+$(p + 'nivel').value || Infinity);
 
-function renderFarm() {
-  const q = $('fbusca').value.trim().toLowerCase(), sep = $('lend').checked;
+// O que caçar: tiers dos caçáveis da região escolhida pelo valor de cada um (₽ ou XP).
+function renderCacas(p, valor, fmt) {
+  const q = $(p + 'busca').value.trim().toLowerCase(), sep = $('lend').checked;
   const fora = id => sep && LEND.has(+id);
-  const ft = $('ftipo').value, doTipo = d => !ft || (sp(d) && Calc.efetividade(D, ft, sp(d).types) > 1);
+  const ft = $(p + 'tipo').value, doTipo = d => !ft || (sp(d) && Calc.efetividade(D, ft, sp(d).types) > 1);
   const okQ = id => doTipo(id) && (!q || sp(id).name.toLowerCase().includes(q));
-  // O que caçar: tiers pelo ₽/abate entre os caçáveis da região escolhida.
-  const base = Object.keys(D.especies).filter(id => ondeCaca[id]?.some(cacaOk)).map(Number);
-  const T = Calc.tiers(base.filter(id => !fora(id)).map(id => ({ id })), x => lucro[x.id].total);
-  if (sep && base.some(fora)) T.L = base.filter(fora).map(id => ({ id })).sort((a, b) => lucro[b.id].total - lucro[a.id].total);
-  $('ftiers').innerHTML = Object.entries(T).map(([t, l]) => faixa(t, l.map(x => x.id).filter(okQ), id => real(lucro[id].total), false)).join('');
-  for (const b of $('ftiers').querySelectorAll('.chip')) if (!ondeCaca[b.dataset.id].some(c => cacaOk(c) && !acima(c))) { b.classList.add('acima'); b.title = 'Só aparece em caças acima do seu nível'; }
+  const base = Object.keys(D.especies).filter(id => ondeCaca[id]?.some(c => cacaOk(p, c))).map(Number);
+  const v = Object.fromEntries(base.map(id => [id, valor(id)]));
+  const T = Calc.tiers(base.filter(id => !fora(id)).map(id => ({ id })), x => v[x.id]);
+  if (sep && base.some(fora)) T.L = base.filter(fora).map(id => ({ id })).sort((a, b) => v[b.id] - v[a.id]);
+  $(p + 'tiers').innerHTML = Object.entries(T).map(([t, l]) => faixa(t, l.map(x => x.id).filter(okQ), id => fmt(v[id]), false)).join('');
+  for (const b of $(p + 'tiers').querySelectorAll('.chip')) if (!ondeCaca[b.dataset.id].some(c => cacaOk(p, c) && !acima(p, c))) { b.classList.add('acima'); b.title = 'Só aparece em caças acima do seu nível'; }
 }
+const renderFarm = () => renderCacas('f', id => lucro[id].total, real);
 
-// Caças por XP: com o seu Pokémon, ordena por XP/min (precisa dos golpes de farm da análise); sem ele, por XP/abate.
-const XP_MAX = 50;
+// XP: com o seu Pokémon, vale o XP/min (precisa dos golpes de farm da análise); sem ele, o XP por abate.
+const xpGolpes = () => $('xpk').value && A ? A.res[$('xpk').value].golpesFarm : null;
+const xpDe = (id, c) => { const g = xpGolpes(); return Calc.xpNaCaca(D, c, id, g ? $('xpk').value : null, g, +$('xnivel').value || null); };
+const xpNum = x => Math.round(x).toLocaleString('pt-BR');
+// Melhor caça da espécie na região; com nível, só as até ele (se não houver nenhuma, as acima, e o chip fica apagado).
+function xpMelhor(id) {
+  const cs = ondeCaca[id].filter(c => cacaOk('x', c)), ok = cs.filter(c => !acima('x', c));
+  return Math.max(...(ok.length ? ok : cs).map(c => { const x = xpDe(id, c); return x.porMin ?? x.abate; }));
+}
 function renderXp() {
-  const id = $('xpk').value, reg = $('xreg').value, nv = +$('xnivel').value || Infinity;
-  const golpes = id && A ? A.res[id].golpesFarm : null;
-  const linhas = D.cacas.filter(c => (!reg || c.region === reg) && c.levels[1] <= nv)
-    .map(c => ({ c, x: Calc.xpPorCaca(D, c, golpes ? id : null, golpes, nv < Infinity ? nv : null) })).filter(l => l.x)
-    .sort((a, b) => golpes ? b.x.porMin - a.x.porMin : b.x.abate - a.x.abate);
-  const n = x => Math.round(x).toLocaleString('pt-BR');
-  $('xst').textContent = (id && !A ? 'Calculando os golpes de farm… por enquanto, ordenado por XP por abate. ' : '')
-    + (linhas.length ? `${linhas.length > XP_MAX ? 'As ' + XP_MAX + ' melhores de ' : ''}${linhas.length} caça(s)${golpes ? ', por XP/min com ' + sp(id).name + ' (golpes ' + NOME_MODO[modo] + ')' : ', por XP por abate'}.` : 'Nenhuma caça com esse filtro.');
-  $('xlista').innerHTML = linhas.slice(0, XP_MAX).map(({ c, x }) => `<tr><td>${ico(c.slots[0][0])} ${esc(c.name)} <small class="note">${esc(REG[c.region] || c.region)}</small></td><td class="num">${c.levels[0]}–${c.levels[1]}</td><td class="num">${n(x.abate)}</td><td class="num">${x.porMin == null ? '—' : n(x.porMin)}</td></tr>`).join('');
+  const id = $('xpk').value, g = xpGolpes();
+  $('xst').textContent = (id && !A ? 'Calculando os golpes de farm… por enquanto, por XP por abate. ' : '')
+    + (g ? `O número é o XP/min com ${sp(id).name} (golpes ${NOME_MODO[modo]}).` : 'O número é o XP por abate.');
+  renderCacas('x', xpMelhor, x => xpNum(x) + (g ? '/min' : ' XP'));
+}
+function renderDetXp() {
+  const cs = ondeCaca[sel].slice().sort((a, b) => a.levels[0] - b.levels[0]);
+  $('detc').innerHTML = cabecalho(sel) + `<h3>XP em cada caça</h3><ul class="vs" style="columns:1">${cs.map(c => { const x = xpDe(sel, c); return `<li>${esc(c.name)} <small class="note">${esc(REG[c.region] || c.region)} · nível ${c.levels[0]}–${c.levels[1]}</small>: <b>${xpNum(x.abate)} XP</b>${x.porMin == null ? '' : ' · ' + xpNum(x.porMin) + '/min'}</li>`; }).join('')}</ul>` + blocoFarm(sel, true, false);
 }
 
 function rota() {
@@ -481,8 +493,9 @@ $('crit').addEventListener('click', e => { const b = e.target.closest('button');
 $('tipo').addEventListener('change', renderTiers);
 $('treg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; treg = b.dataset.v; marcar('treg', treg); guardar('pkafk-treg', treg); renderTiers(); });
 $('busca').addEventListener('input', renderTiers);
-$('lend').addEventListener('change', () => { guardar('pkafk-lend', $('lend').checked ? 'sim' : 'nao'); renderTiers(); renderGin(); renderFarm(); });
+$('lend').addEventListener('change', () => { guardar('pkafk-lend', $('lend').checked ? 'sim' : 'nao'); renderTiers(); renderGin(); renderFarm(); renderXp(); });
 $('ftiers').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; sel = +b.dataset.id; renderDetFarm(); abrirDet(true); });
+$('xtiers').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; sel = +b.dataset.id; renderDetXp(); abrirDet(true); });
 $('tiers').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; sel = +b.dataset.id; renderTiers(); if (celular.matches) abrirDet(); });
 // No celular o detalhe é um painel por cima da lista: fecha no botão, no Esc ou tocando fora, e o foco volta ao Pokémon.
 // flutuante: aberto fora da Tier list (aba Farm); o painel sai da Tier list e abre por cima da aba atual.
@@ -519,9 +532,9 @@ renderDex();
 $('dlista').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; sel = +b.dataset.id; renderDetDex(); abrirDet(true); });
 $('fnivel').value = ler('pkafk-fnivel') || '';
 $('fnivel').addEventListener('input', () => { guardar('pkafk-fnivel', $('fnivel').value); renderFarm(); });
-for (const k of ['xpk', 'xreg', 'xnivel']) {
+for (const k of ['xpk', 'xreg', 'xtipo', 'xnivel', 'xbusca']) {
   $(k).value = ler('pkafk-' + k) || '';
-  $(k).addEventListener(k === 'xnivel' ? 'input' : 'change', () => { guardar('pkafk-' + k, $(k).value); renderXp(); });
+  $(k).addEventListener(k === 'xnivel' || k === 'xbusca' ? 'input' : 'change', () => { guardar('pkafk-' + k, $(k).value); renderXp(); });
 }
 addEventListener('hashchange', rota);
 rota(); renderFarm(); renderGin(); renderXp();

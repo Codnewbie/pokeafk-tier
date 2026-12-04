@@ -303,27 +303,22 @@ const Calc = (() => {
     return Math.max(1, Math.round(Math.floor(dados.especies[dex].expYield * (k.cut[dex] ?? 1) * nivel / 7) * k.mult), k.floor[regiao] || 0);
   }
 
-  // XP de uma caça: média por abate (nível do meio da faixa) e, se vier o seu Pokémon com os golpes
-  // de farm, XP por minuto = XP ÷ tempo para derrubar cada selvagem (no nível da caça) com o dano
-  // por segundo dele, no meuNivel ou, sem ele, no mesmo nível da caça.
+  // XP de abater uma espécie numa caça (no nível do meio da faixa) e, se vier o seu Pokémon com os golpes
+  // de farm, XP por minuto = XP ÷ tempo para derrubar esse selvagem com o dano por segundo dele,
+  // no meuNivel ou, sem ele, no mesmo nível da caça.
   // O tempo não conta andar até o bando nem esperar o próximo aparecer, então o XP/min é um teto.
-  function xpPorCaca(dados, caca, id, golpes, meuNivel) {
+  function xpNaCaca(dados, caca, dex, id, golpes, meuNivel) {
     D = dados;
     const nivel = Math.round((caca.levels[0] + caca.levels[1]) / 2);
-    const eu = id != null ? { ...lutador(id, meuNivel || nivel, golpes), fator: fatorCaca(faixaDoNivel(caca.levels[0])) } : null;
-    let w = 0, xp = 0, tempo = 0;
-    for (const [d, p] of caca.slots) {
-      if (!D.especies[d]) continue;
-      w += p;
-      xp += p * xpPorAbate(D, d, nivel, caca.region);
-      if (eu) { const alvo = lutador(d, nivel, []); const v = dps(eu, alvo); tempo += p * (v > 0 ? alvo.st.hp / v : Infinity); }
-    }
-    if (!w) return null;
-    return { abate: xp / w, porMin: eu ? 60 * xp / tempo : null };
+    const abate = xpPorAbate(D, dex, nivel, caca.region);
+    if (id == null) return { abate, porMin: null };
+    const eu = { ...lutador(id, meuNivel || nivel, golpes), fator: fatorCaca(faixaDoNivel(caca.levels[0])) };
+    const alvo = lutador(dex, nivel, []), v = dps(eu, alvo);
+    return { abate, porMin: v > 0 ? 60 * abate * v / alvo.st.hp : 0 };
   }
 
   // Mude VERSAO sempre que o cálculo mudar: invalida o resultado guardado no navegador.
-  return { VERSAO: 6, MODOS, analisar, farmPorCaca, tiers, lucroPorAbate, lucroPorCaca, xpPorAbate, xpPorCaca, efetividade: (d, t, ts) => { D = d; return efetividade(t, ts); }, _interno: { confronto, lutador, golpesNaturais, golpesDisponiveis, escolher4, usarModo: m => { modo = m; } } };
+  return { VERSAO: 6, MODOS, analisar, farmPorCaca, tiers, lucroPorAbate, lucroPorCaca, xpPorAbate, xpNaCaca,efetividade: (d, t, ts) => { D = d; return efetividade(t, ts); }, _interno: { confronto, lutador, golpesNaturais, golpesDisponiveis, escolher4, usarModo: m => { modo = m; } } };
 })();
 
 if (typeof module !== 'undefined') module.exports = Calc;
