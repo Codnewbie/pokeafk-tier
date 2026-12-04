@@ -136,6 +136,7 @@ nav{gap:2px}nav a{padding:10px 7px;font-size:15px}
     <a href="#tier" id="n-tier">Tier list</a>
     <a href="#ginasios" id="n-ginasios">Ginásios e Liga</a>
     <a href="#farm" id="n-farm">Farm</a>
+    <a href="#xp" id="n-xp">XP</a>
     <a href="#dex" id="n-dex">Pokédex</a>
   </nav>
 </header>
@@ -184,6 +185,17 @@ nav{gap:2px}nav a{padding:10px 7px;font-size:15px}
     <p class="note">₽ por abate = soma de (chance do drop × preço de venda ao balconista). Com o nível do seu Pokémon preenchido, ficam apagados os Pokémon que só aparecem em caças acima desse nível. Só entram Pokémon que aparecem em alguma caça. Toque num Pokémon para ver os drops dele.</p>
     <h2>O que caçar</h2>
     <div id="ftiers"></div>
+  </section>
+
+  <section id="v-xp" aria-labelledby="n-xp" hidden>
+    <div class="ctl">
+      <label for="xpk">Seu Pokémon<select id="xpk"><option value="">Nenhum (só XP por abate)</option></select></label>
+      <label for="xreg">Região<select id="xreg"><option value="">Todas as regiões</option></select></label>
+      <label for="xnivel">Nível do seu Pokémon<input id="xnivel" type="number" min="1" inputmode="numeric" placeholder="Qualquer" style="width:9em"></label>
+    </div>
+    <p class="note">XP por abate = a fórmula do jogo: XP base da espécie × nível ÷ 7 × 0,25 (Chansey e Blissey dão menos; em Johto cada abate dá no mínimo 411). Usa o nível do meio da caça. Com o seu Pokémon escolhido, XP/min = XP ÷ tempo para derrubar cada selvagem com os golpes de farm dele (modo de golpes da Tier list), no nível que você preencher; sem nível, no mesmo nível da caça. Não conta andar nem esperar o bando aparecer: compare as caças entre si, não com o relógio. Bônus (live, Exp. Share) ficam de fora. Com o nível preenchido, saem as caças acima dele.</p>
+    <p class="st" id="xst" role="status"></p>
+    <div class="scroll"><table><thead><tr><th>Caça</th><th class="num">Nível</th><th class="num">XP/abate</th><th class="num">XP/min</th></tr></thead><tbody id="xlista"></tbody></table></div>
   </section>
 
   <section id="v-dex" aria-labelledby="n-dex" hidden>
@@ -257,7 +269,8 @@ for (const c of D.cacas) for (const [d] of c.slots) (ondeCaca[d] ||= []).push(c)
 
 $('src').innerHTML = `Dados da <a href="https://pokeafk.io/pokepedia/">Poképédia do pokeAFK</a>, extraídos em ${esc(new Date(D.geradoEm).toLocaleDateString('pt-BR'))}`;
 for (const id of ['tipo', 'ftipo', 'dtipo']) $(id).insertAdjacentHTML('beforeend', Object.entries(TIPOS).filter(([k]) => k !== 'crystal').map(([k, [n]]) => `<option value="${k}">${esc(n)}</option>`).join(''));
-$('freg').insertAdjacentHTML('beforeend', Object.entries(REG).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join(''));
+for (const id of ['freg', 'xreg']) $(id).insertAdjacentHTML('beforeend', Object.entries(REG).map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join(''));
+$('xpk').insertAdjacentHTML('beforeend', Object.keys(D.especies).sort((a, b) => sp(a).name.localeCompare(sp(b).name)).map(id => `<option value="${id}">${esc(sp(id).name)}</option>`).join(''));
 
 const celular = matchMedia('(max-width: 900px)');
 let A = null, sel = null, regSel = 'kanto', trSel = null, posicao = {};
@@ -437,17 +450,31 @@ function renderFarm() {
   for (const b of $('ftiers').querySelectorAll('.chip')) if (!ondeCaca[b.dataset.id].some(c => cacaOk(c) && !acima(c))) { b.classList.add('acima'); b.title = 'Só aparece em caças acima do seu nível'; }
 }
 
+// Caças por XP: com o seu Pokémon, ordena por XP/min (precisa dos golpes de farm da análise); sem ele, por XP/abate.
+const XP_MAX = 50;
+function renderXp() {
+  const id = $('xpk').value, reg = $('xreg').value, nv = +$('xnivel').value || Infinity;
+  const golpes = id && A ? A.res[id].golpesFarm : null;
+  const linhas = D.cacas.filter(c => (!reg || c.region === reg) && c.levels[1] <= nv)
+    .map(c => ({ c, x: Calc.xpPorCaca(D, c, golpes ? id : null, golpes, nv < Infinity ? nv : null) })).filter(l => l.x)
+    .sort((a, b) => golpes ? b.x.porMin - a.x.porMin : b.x.abate - a.x.abate);
+  const n = x => Math.round(x).toLocaleString('pt-BR');
+  $('xst').textContent = (id && !A ? 'Calculando os golpes de farm… por enquanto, ordenado por XP por abate. ' : '')
+    + (linhas.length ? `${linhas.length > XP_MAX ? 'As ' + XP_MAX + ' melhores de ' : ''}${linhas.length} caça(s)${golpes ? ', por XP/min com ' + sp(id).name + ' (golpes ' + NOME_MODO[modo] + ')' : ', por XP por abate'}.` : 'Nenhuma caça com esse filtro.');
+  $('xlista').innerHTML = linhas.slice(0, XP_MAX).map(({ c, x }) => `<tr><td>${ico(c.slots[0][0])} ${esc(c.name)} <small class="note">${esc(REG[c.region] || c.region)}</small></td><td class="num">${c.levels[0]}–${c.levels[1]}</td><td class="num">${n(x.abate)}</td><td class="num">${x.porMin == null ? '—' : n(x.porMin)}</td></tr>`).join('');
+}
+
 function rota() {
-  const v = ['tier', 'ginasios', 'farm', 'dex'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'tier';
-  $('golpes').hidden = v === 'farm' || v === 'dex'; // no Farm vale o modo escolhido na Tier list
-  for (const k of ['tier', 'ginasios', 'farm', 'dex']) { $('v-' + k).hidden = k !== v; $('n-' + k).toggleAttribute('aria-current', k === v); if (k === v) $('n-' + k).setAttribute('aria-current', 'page'); }
+  const v = ['tier', 'ginasios', 'farm', 'xp', 'dex'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'tier';
+  $('golpes').hidden = v === 'farm' || v === 'xp' || v === 'dex'; // no Farm e no XP vale o modo escolhido na Tier list
+  for (const k of ['tier', 'ginasios', 'farm', 'xp', 'dex']) { $('v-' + k).hidden = k !== v; $('n-' + k).toggleAttribute('aria-current', k === v); if (k === v) $('n-' + k).setAttribute('aria-current', 'page'); }
 }
 
 function pronto(res) {
   A = res;
   for (const r of Object.values(A.res)) for (const k of Object.keys(DEX)) r.notas['geral-' + k] = 0.4 * r.counter + 0.3 * r.notas['gin-' + k] + 0.3 * r.notas['liga-' + k];
   if (sel == null) sel = +Object.keys(D.especies).find(k => sp(k).name === 'Charizard');
-  renderTiers(); renderDet(); renderGin(); renderFarm();
+  renderTiers(); renderDet(); renderGin(); renderFarm(); renderXp();
 }
 
 $('crit').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; crit = b.dataset.v; marcar('crit', crit); guardar('pkafk-crit', crit); renderTiers(); });
@@ -492,8 +519,12 @@ renderDex();
 $('dlista').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; sel = +b.dataset.id; renderDetDex(); abrirDet(true); });
 $('fnivel').value = ler('pkafk-fnivel') || '';
 $('fnivel').addEventListener('input', () => { guardar('pkafk-fnivel', $('fnivel').value); renderFarm(); });
+for (const k of ['xpk', 'xreg', 'xnivel']) {
+  $(k).value = ler('pkafk-' + k) || '';
+  $(k).addEventListener(k === 'xnivel' ? 'input' : 'change', () => { guardar('pkafk-' + k, $(k).value); renderXp(); });
+}
 addEventListener('hashchange', rota);
-rota(); renderFarm(); renderGin();
+rota(); renderFarm(); renderGin(); renderXp();
 
 // Cada modo de golpes tem a própria análise, guardada no navegador; só recalcula quando os dados ou o cálculo mudam.
 const chaveCache = m => 'pkafk-analise-' + Calc.VERSAO + '-' + m + '-' + D.geradoEm;
@@ -548,7 +579,7 @@ function carregar(m) {
     <div class="pbar" id="pbarw" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Progresso do cálculo"><b id="pbar"></b></div>
     <p class="note">Leva ${m === 'natural' ? 'uns 10 a 20' : 'uns 20 a 40'} segundos só na primeira vez neste modo (ou depois de atualizar os dados). Nas próximas, abre na hora.</p></div>`;
   $('st').textContent = 'Calculando…';
-  renderGin(); renderFarm();
+  renderGin(); renderFarm(); renderXp();
   calcular(m);
 }
 $('modo').addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.dataset.v !== modo) carregar(b.dataset.v); });
