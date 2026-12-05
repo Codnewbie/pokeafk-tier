@@ -223,8 +223,8 @@ nav{gap:2px}nav a{padding:10px 7px;font-size:15px}
   </details>
 </main>
 <!-- Mude o ?v= (aqui e no worker.js abaixo) a cada atualização de dados.js ou calc.js: o GitHub Pages deixa cada arquivo 10 min no cache do navegador e, sem isso, a página nova pode rodar com o arquivo antigo. -->
-<script src="dados.js?v=5"></script>
-<script src="calc.js?v=5"></script>
+<script src="dados.js?v=6"></script>
+<script src="calc.js?v=6"></script>
 <script src="sprites.js"></script>
 <script src="treinadores.js"></script>
 <script>
@@ -471,7 +471,7 @@ const renderFarm = () => renderCacas('f', id => lucro[id].total, (x, id) => real
 
 // XP: com o seu Pokémon, vale o XP/min (precisa dos golpes de farm da análise); sem ele, o XP por abate.
 const xpGolpes = () => $('xpk').value && A ? A.res[$('xpk').value].golpesFarm : null;
-const xpDe = (id, c) => { const g = xpGolpes(); return Calc.xpNaCaca(D, c, id, g ? $('xpk').value : null, g, +$('xnivel').value || null, $('xshiny').checked); };
+const xpDe = (id, c) => { const g = xpGolpes(); return Calc.xpNaCaca(D, c, id, g ? $('xpk').value : null, g, +$('xnivel').value || null); };
 const xpNum = x => Math.round(x).toLocaleString('pt-BR');
 // Melhor caça da espécie na região; com nível, só as até ele (se não houver nenhuma, as acima, e o chip fica apagado).
 function xpMelhor(id) {
@@ -590,7 +590,7 @@ function calcular(m) {
   // Aberto como arquivo local, o navegador pode bloquear o worker; aí calcula aqui mesmo.
   try {
     if (!worker) {
-      worker = new Worker('worker.js?v=5');
+      worker = new Worker('worker.js?v=6');
       worker.onmessage = e => { if (e.data.res) recebido(e.data.modo, e.data.res); else if (e.data.modo === modo) mostrarProgresso(e.data.progresso); };
       worker.onerror = e => { e.preventDefault(); worker = { postMessage: d => calcularAqui(d.modo) }; for (const p of pedidos) calcularAqui(p); };
     }

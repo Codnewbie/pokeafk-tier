@@ -305,15 +305,14 @@ const Calc = (() => {
 
   // XP de abater uma espécie numa caça (no nível do meio da faixa) e, se vier o seu Pokémon com os golpes
   // de farm, XP por minuto = XP ÷ tempo para derrubar esse selvagem com o dano por segundo dele,
-  // no meuNivel ou, sem ele, no mesmo nível da caça; shiny tem todos os atributos ×1,5.
+  // no meuNivel ou, sem ele, no mesmo nível da caça.
   // O tempo não conta andar até o bando nem esperar o próximo aparecer, então o XP/min é um teto.
-  function xpNaCaca(dados, caca, dex, id, golpes, meuNivel, shiny) {
+  function xpNaCaca(dados, caca, dex, id, golpes, meuNivel) {
     D = dados;
     const nivel = Math.round((caca.levels[0] + caca.levels[1]) / 2);
     const abate = xpPorAbate(D, dex, nivel, caca.region);
     if (id == null) return { abate, porMin: null };
     const eu = { ...lutador(id, meuNivel || nivel, golpes), fator: fatorCaca(faixaDoNivel(caca.levels[0])) };
-    if (shiny) eu.st = Object.fromEntries(Object.entries(eu.st).map(([k, v]) => [k, v * 1.5]));
     const alvo = lutador(dex, nivel, []), v = dps(eu, alvo);
     return { abate, porMin: v > 0 ? 60 * abate * v / alvo.st.hp : 0 };
   }
