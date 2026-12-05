@@ -303,22 +303,44 @@ const Calc = (() => {
     return Math.max(1, Math.round(Math.floor(dados.especies[dex].expYield * (k.cut[dex] ?? 1) * nivel / 7) * k.mult), k.floor[regiao] || 0);
   }
 
-  // XP de abater uma espécie numa caça (no nível do meio da faixa) e, se vier o seu Pokémon com os golpes
-  // de farm, XP por minuto = XP ÷ tempo para derrubar esse selvagem com o dano por segundo dele,
-  // no meuNivel ou, sem ele, no mesmo nível da caça.
-  // O tempo não conta andar até o bando nem esperar o próximo aparecer, então o XP/min é um teto.
-  function xpNaCaca(dados, caca, dex, id, golpes, meuNivel) {
-    D = dados;
-    const nivel = Math.round((caca.levels[0] + caca.levels[1]) / 2);
-    const abate = xpPorAbate(D, dex, nivel, caca.region);
-    if (id == null) return { abate, porMin: null };
-    const eu = { ...lutador(id, meuNivel || nivel, golpes), fator: fatorCaca(faixaDoNivel(caca.levels[0])) };
-    const alvo = lutador(dex, nivel, []), v = dps(eu, alvo);
-    return { abate, porMin: v > 0 ? 60 * abate * v / alvo.st.hp : 0 };
+  // XP de abater uma espécie numa caça, no nível do meio da faixa.
+  const xpNaCaca = (dados, caca, dex) => xpPorAbate(dados, dex, Math.round((caca.levels[0] + caca.levels[1]) / 2), caca.region);
+
+  // Venda ao balconista (código do jogo): o maior entre preço do nível × fator do Tier de captura,
+  // o piso regional de Hoenn e o piso da espécie. A curva interpola em escala log entre os pontos e segue além do último.
+  function vendaBalconista(dados, dex, nivel) {
+    const c = dados.captura, k = c.curve;
+    let preco = k[0][1];
+    if (nivel > k[0][0]) {
+      let i = k.findIndex(([l]) => l >= nivel); if (i < 0) i = k.length - 1;
+      const [[l0, p0], [l1, p1]] = [k[i - 1], k[i]];
+      preco = p0 * Math.pow(p1 / p0, Math.log(nivel / l0) / Math.log(l1 / l0));
+    }
+    const arred = x => { const a = x < 100 ? 5 : x < 1e3 ? 10 : x < 1e4 ? 100 : 1e3; return Math.max(a, Math.round(x / a) * a); };
+    const tier = Object.keys(c.tier).find(t => c.tier[t].includes(+dex));
+    const fator = c.first.includes(+dex) ? c.groups.first : c.groups[tier];
+    if (fator === undefined) return 0;
+    const [ini, fim] = c.regionSale.dex, piso = c.regionFloor.find(f => dex >= f.dex[0] && dex <= f.dex[1]);
+    const pisoRegiao = dex >= ini && dex <= fim && piso ? arred((piso.lines.includes(+dex) ? piso.strong : piso.min) * c.regionSale.share / (1 + c.profitTo)) : 0;
+    return Math.max(arred(preco * fator), pisoRegiao, c.speciesSale[dex] ?? 0);
+  }
+
+  // Nível de quem você captura numa caça: Johto/Hoenn pelo estágio na linha de evolução, Outland/Orre/Nightmare fixo,
+  // o resto 70–80% do nível do selvagem (aqui o meio, 75%), de 5 até o teto.
+  function nivelCapturado(dados, dex, regiao, nivelSelvagem) {
+    const c = dados.captura, E = dados.especies;
+    const pre = {}; for (const id in E) for (const n of E[id].evo || []) pre[n] ??= +id;
+    let base = +dex, estagio = 1; while (pre[base] && estagio < 10) { base = pre[base]; estagio++; }
+    const comp = (id, n) => n > 0 ? 1 + Math.max(0, ...(E[id]?.evo || []).map(x => comp(x, n - 1))) : 1;
+    const nv = c.caughtStageLevel[regiao]?.[comp(base, 5)]?.[estagio - 1];
+    if (nv) return Math.min(c.maxLevel, nv);
+    if (c.caughtRegionLevel[regiao]) return Math.min(c.maxLevel, c.caughtRegionLevel[regiao]);
+    const [a, b] = c.caughtLevel;
+    return Math.min(c.caughtMaxLevel, c.maxLevel, Math.max(5, Math.round(nivelSelvagem * (a + b) / 2)));
   }
 
   // Mude VERSAO sempre que o cálculo mudar: invalida o resultado guardado no navegador.
-  return { VERSAO: 6, MODOS, analisar, farmPorCaca, tiers, lucroPorAbate, lucroPorCaca, xpPorAbate, xpNaCaca,efetividade: (d, t, ts) => { D = d; return efetividade(t, ts); }, _interno: { confronto, lutador, golpesNaturais, golpesDisponiveis, escolher4, usarModo: m => { modo = m; } } };
+  return { VERSAO: 6, MODOS, analisar, farmPorCaca, tiers, lucroPorAbate, lucroPorCaca, xpPorAbate, xpNaCaca, vendaBalconista, nivelCapturado, efetividade: (d, t, ts) => { D = d; return efetividade(t, ts); }, _interno: { confronto, lutador, golpesNaturais, golpesDisponiveis, escolher4, usarModo: m => { modo = m; } } };
 })();
 
 if (typeof module !== 'undefined') module.exports = Calc;
