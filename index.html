@@ -192,9 +192,10 @@ nav{gap:2px}nav a{padding:10px 7px;font-size:15px}
       <label for="xreg">Região<select id="xreg"><option value="">Todas as regiões</option></select></label>
       <label for="xtipo">Fracos contra o tipo<select id="xtipo"><option value="">Qualquer tipo</option></select></label>
       <label for="xnivel">Nível do seu Pokémon<input id="xnivel" type="number" min="1" inputmode="numeric" placeholder="Qualquer" style="width:9em"></label>
+      <label for="xshiny" style="display:flex;align-items:center;gap:6px;align-self:end;min-height:40px"><input id="xshiny" type="checkbox">Shiny (atributos ×1,5)</label>
       <label for="xbusca">Buscar<input id="xbusca" type="search" placeholder="Pokémon" autocomplete="off"></label>
     </div>
-    <p class="note">XP por abate = a fórmula do jogo: XP base da espécie × nível ÷ 7 × 0,25 (Chansey e Blissey dão menos; em Johto cada abate dá no mínimo 411), no nível do meio da caça. Cada Pokémon vale o que dá na melhor caça dele na região escolhida e, com o nível preenchido, até esse nível (os que só aparecem acima ficam apagados). Bônus (live, Exp. Share) ficam de fora. Toque num Pokémon para ver a XP em cada caça.</p>
+    <p class="note">XP por abate = a fórmula do jogo: XP base da espécie × nível ÷ 7 × 0,25 (Chansey e Blissey dão menos; em Johto cada abate dá no mínimo 411), no nível do meio da caça. Cada Pokémon vale o que dá na melhor caça dele na região escolhida e, com o nível preenchido, até esse nível (os que só aparecem acima ficam apagados); marcando Shiny, até 1,5× o nível, já que o shiny tem atributos ×1,5. Bônus (live, Exp. Share) ficam de fora. Toque num Pokémon para ver a XP em cada caça.</p>
     <h2>O que caçar</h2>
     <div id="xtiers"></div>
   </section>
@@ -439,7 +440,8 @@ function renderGin() {
 // Caças que o seu Pokémon encara sem dificuldade: na região escolhida e com selvagens até o nível dele.
 // p = prefixo dos filtros da aba: 'f' (Farm) ou 'x' (XP).
 const cacaOk = (p, c) => !$(p + 'reg').value || c.region === $(p + 'reg').value;
-const acima = (p, c) => c.levels[1] > (+$(p + 'nivel').value || Infinity);
+// Shiny tem atributos ×1,5; como os atributos crescem com o nível, ele aguenta caças até 1,5× o nível dele.
+const acima = (p, c) => c.levels[1] > (+$(p + 'nivel').value || Infinity) * (p === 'x' && $('xshiny').checked ? 1.5 : 1);
 
 // O que caçar: tiers dos caçáveis da região escolhida pelo valor de cada um (₽ ou XP).
 function renderCacas(p, valor, fmt) {
@@ -529,6 +531,8 @@ for (const k of ['xreg', 'xtipo', 'xnivel', 'xbusca']) {
   $(k).value = ler('pkafk-' + k) || '';
   $(k).addEventListener(k === 'xnivel' || k === 'xbusca' ? 'input' : 'change', () => { guardar('pkafk-' + k, $(k).value); renderXp(); });
 }
+$('xshiny').checked = ler('pkafk-xshiny') === '1';
+$('xshiny').addEventListener('change', () => { guardar('pkafk-xshiny', $('xshiny').checked ? '1' : ''); renderXp(); });
 addEventListener('hashchange', rota);
 rota(); renderFarm(); renderGin(); renderXp();
 
