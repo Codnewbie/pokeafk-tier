@@ -182,7 +182,7 @@ nav{gap:2px}nav a{padding:10px 7px;font-size:15px}
       <label for="fnivel">Nível do seu Pokémon<input id="fnivel" type="number" min="1" inputmode="numeric" placeholder="Qualquer" style="width:9em"></label>
       <label for="fbusca">Buscar<input id="fbusca" type="search" placeholder="Pokémon" autocomplete="off"></label>
     </div>
-    <p class="note">₽ por abate = soma de (chance do drop × preço de venda ao balconista). Com o nível do seu Pokémon preenchido, ficam apagados os Pokémon que só aparecem em caças acima desse nível. Só entram Pokémon que aparecem em alguma caça. Toque num Pokémon para ver os drops dele.</p>
+    <p class="note">₽ por abate = soma de (chance do drop × preço de venda ao balconista). Venda = quanto o balconista da Poké Mart paga pelo Pokémon capturado, na melhor caça dele (região e nível escolhidos). Com o nível do seu Pokémon preenchido, ficam apagados os Pokémon que só aparecem em caças acima desse nível. Só entram Pokémon que aparecem em alguma caça. Toque num Pokémon para ver os drops dele.</p>
     <h2>O que caçar</h2>
     <div id="ftiers"></div>
   </section>
@@ -456,10 +456,17 @@ function renderCacas(p, valor, fmt) {
   const v = Object.fromEntries(base.map(id => [id, valor(id)]));
   const T = Calc.tiers(base.filter(id => !fora(id)).map(id => ({ id })), x => v[x.id]);
   if (sep && base.some(fora)) T.L = base.filter(fora).map(id => ({ id })).sort((a, b) => v[b.id] - v[a.id]);
-  $(p + 'tiers').innerHTML = Object.entries(T).map(([t, l]) => faixa(t, l.map(x => x.id).filter(okQ), id => fmt(v[id]), false)).join('');
+  $(p + 'tiers').innerHTML = Object.entries(T).map(([t, l]) => faixa(t, l.map(x => x.id).filter(okQ), id => fmt(v[id], id), false)).join('');
   for (const b of $(p + 'tiers').querySelectorAll('.chip')) if (!ondeCaca[b.dataset.id].some(c => cacaOk(p, c) && !acima(p, c))) { b.classList.add('acima'); b.title = 'Só aparece em caças acima do seu nível'; }
 }
-const renderFarm = () => renderCacas('f', id => lucro[id].total, real);
+// Venda sem o ₽ e com milhares/milhões abreviados, para caber no chip do celular.
+const realCurto = v => v >= 1e6 ? (v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' mi' : v >= 1e4 ? (v / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mil' : v.toLocaleString('pt-BR');
+// Venda ao balconista do Pokémon capturado na melhor caça dele (mesma regra de caças do XP).
+function vendaMelhor(id) {
+  const cs = ondeCaca[id].filter(c => cacaOk('f', c)), ok = cs.filter(c => !acima('f', c));
+  return Math.max(...(ok.length ? ok : cs).map(c => Calc.vendaBalconista(D, id, Calc.nivelCapturado(D, id, c.region, (c.levels[0] + c.levels[1]) / 2))));
+}
+const renderFarm = () => renderCacas('f', id => lucro[id].total, (x, id) => real(x) + '<br>venda ' + realCurto(vendaMelhor(id)));
 
 // XP: com o seu Pokémon, vale o XP/min (precisa dos golpes de farm da análise); sem ele, o XP por abate.
 const xpGolpes = () => $('xpk').value && A ? A.res[$('xpk').value].golpesFarm : null;
