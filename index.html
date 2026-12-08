@@ -100,6 +100,7 @@ a{color:inherit}
 .tfg{width:96px;height:96px;image-rendering:pixelated;flex:none;background:var(--panel);border-radius:10px}
 .party{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 .scroll{overflow-x:auto}
+.tms{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}.tms h3{margin:0 0 6px}.tms p{margin:6px 0;font-size:15px}.tms details{margin:6px 0 0;padding-top:6px;font-size:14px}
 table{border-collapse:collapse;width:100%;font-size:15px}
 th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
 th{font-size:14px;color:var(--mut);font-weight:700}
@@ -139,6 +140,7 @@ nav{gap:2px}nav a{padding:10px 7px;font-size:15px}
     <a href="#farm" id="n-farm">Farm</a>
     <a href="#xp" id="n-xp">XP</a>
     <a href="#dex" id="n-dex">Pokédex</a>
+    <a href="#tm" id="n-tm">TMs</a>
   </nav>
 </header>
 <main>
@@ -213,6 +215,16 @@ nav{gap:2px}nav a{padding:10px 7px;font-size:15px}
     <div id="dlista" class="chips"></div>
   </section>
 
+  <section id="v-tm" aria-labelledby="n-tm" hidden>
+    <div class="ctl">
+      <label for="tbusca">Buscar<input id="tbusca" type="search" placeholder="Golpe ou Pokémon" autocomplete="off"></label>
+      <label for="ttipo">Tipo<select id="ttipo"><option value="">Todos os tipos</option></select></label>
+      <label for="tfonte">Onde conseguir<select id="tfonte"><option value="">Todos</option><option value="loja">HM da Loja de Celadon</option><option value="box">TM Box</option><option value="mini">Mini TM Box</option><option value="dojo">Dojo de Saffron</option></select></label>
+    </div>
+    <p class="note">O que cada TM e HM faz. Chance, duração e alvo de cada efeito, alcance, esquiva, recarga e preparo vêm da tabela de combate do pokeAFK; atualizam junto com os dados. Buscando um Pokémon, aparecem só os TMs que ele aprende.</p>
+    <div id="tlista" class="tms"></div>
+  </section>
+
   <details>
     <summary>Como a análise é feita</summary>
     <p>Golpes: <b>Naturais</b> = só os aprendidos por nível. <b>+ HMs e TMs</b> = soma as 7 HMs de dano vendidas no 2º andar da Loja de Celadon (compra garantida com ₽, uso único) e os 20 TMs da TM Box (sorteio, 5% cada), os 20 da Mini TM Box e os 3 TMs de soco do Dojo de Saffron (só um, na missão 34): mostra o teto do Pokémon. Quem aprende cada TM/HM é a lista da Poképédia. Para cada Pokémon escolhemos os 4 golpes que mais causam dano contra todas as espécies; contra cada líder, os 4 melhores contra o time dele. Focus Punch conta com a chance de falhar (o Pokémon apanha durante a concentração).</p>
@@ -223,8 +235,8 @@ nav{gap:2px}nav a{padding:10px 7px;font-size:15px}
   </details>
 </main>
 <!-- Mude o ?v= (aqui e no worker.js abaixo) a cada atualização de dados.js ou calc.js: o GitHub Pages deixa cada arquivo 10 min no cache do navegador e, sem isso, a página nova pode rodar com o arquivo antigo. -->
-<script src="dados.js?v=6"></script>
-<script src="calc.js?v=6"></script>
+<script src="dados.js?v=7"></script>
+<script src="calc.js?v=7"></script>
 <script src="sprites.js"></script>
 <script src="treinadores.js"></script>
 <script>
@@ -274,7 +286,7 @@ const ondeCaca = {};
 for (const c of D.cacas) for (const [d] of c.slots) (ondeCaca[d] ||= []).push(c);
 
 $('src').innerHTML = `Dados da <a href="https://pokeafk.io/pokepedia/">Poképédia do pokeAFK</a>, extraídos em ${esc(new Date(D.geradoEm).toLocaleDateString('pt-BR'))}`;
-for (const id of ['tipo', 'ftipo', 'xtipo', 'dtipo']) $(id).insertAdjacentHTML('beforeend', Object.entries(TIPOS).filter(([k]) => k !== 'crystal').map(([k, [n]]) => `<option value="${k}">${esc(n)}</option>`).join(''));
+for (const id of ['tipo', 'ftipo', 'xtipo', 'dtipo', 'ttipo']) $(id).insertAdjacentHTML('beforeend', Object.entries(TIPOS).filter(([k]) => k !== 'crystal').map(([k, [n]]) => `<option value="${k}">${esc(n)}</option>`).join(''));
 $('xpk').insertAdjacentHTML('beforeend', Object.keys(D.especies).sort((a, b) => sp(a).name.localeCompare(sp(b).name)).map(id => `<option value="${id}">${esc(sp(id).name)}</option>`).join(''));
 for (const id of ['freg', 'xreg']) $(id).insertAdjacentHTML('beforeend', Object.entries(REG).filter(([k]) => k !== 'castelo').map(([k, n]) => `<option value="${k}">${esc(n)}</option>`).join(''));
 
@@ -400,6 +412,41 @@ function renderDex() {
   $('dlista').innerHTML = ids.map(id => `<button class="chip" data-id="${id}">${dots(id)}<span class="nm">${esc(sp(id).name)}</span> <small>${dex(id)}</small></button>`).join('') || '<span class="empty">Nenhum Pokémon com esse filtro.</span>';
 }
 
+// Aba TMs: o que cada TM/HM faz. Chance, duração e alvo de cada efeito vêm da tabela de combate do jogo (D.golpes[g].fx).
+// Mecânica própria do golpe, que não aparece em fx: o texto segue o nome do efeito no código do jogo.
+const MECANICA = {
+  EFFECT_ABSORB: 'Cura metade do dano causado.', EFFECT_RECHARGE: 'Depois de usar, fica parado recarregando.', EFFECT_FOCUS_PUNCH: 'Concentra antes de bater; se apanhar durante a concentração, falha.',
+  EFFECT_SOLAR_BEAM: 'Carrega antes de disparar.', EFFECT_ALWAYS_HIT: 'Nunca erra.', EFFECT_HIGH_CRITICAL: 'Mais chance de acerto crítico.',
+  EFFECT_SEMI_INVULNERABLE: 'Some por um instante (voa ou mergulha), fica intocável e ataca na volta.', EFFECT_BRICK_BREAK: 'Quebra Reflect e Light Screen.',
+  EFFECT_PURSUIT: 'Dobra contra quem está fugindo ou sendo trocado.', EFFECT_GUST: 'Dobra contra quem está voando.', EFFECT_TWISTER: 'Dobra contra quem está voando.',
+  EFFECT_EARTHQUAKE: 'Dobra contra quem está cavando.', EFFECT_THUNDER: 'Acerta quem está voando.',
+};
+const STATUS_FX = { brn: 'queimar', frz: 'congelar', par: 'paralisar', psn: 'envenenar', tox: 'envenenar gravemente', conf: 'confundir', flinch: 'fazer recuar', slp: 'fazer dormir', trap: 'prender', root: 'prender no lugar', attract: 'apaixonar', disable: 'bloquear um golpe de', encore: 'forçar a repetir o golpe', taunt: 'provocar', torment: 'atormentar' };
+const NOME_NIVEL = { atk: 'o Ataque', def: 'a Defesa', spa: 'o At. Esp.', spd: 'a Def. Esp.', spe: 'a Velocidade', acc: 'a precisão', eva: 'a evasão' };
+const efeitoFx = e => {
+  const quem = e.on === 'self' ? 'quem usa' : 'o alvo', dur = e.ms ? ` por ${seg(e.ms / 1000)}` : '', ch = e.chance >= 100 ? '' : `${e.chance}% de chance de `;
+  if (e.kind === 'stage') return Object.entries(e.stages).map(([k, n]) => { const v = `${NOME_NIVEL[k] || k} ${e.on === 'self' ? 'de quem usa' : 'do alvo'} em ${Math.abs(n)} ${Math.abs(n) > 1 ? 'níveis' : 'nível'}${dur}`; return ch ? `${ch}${n > 0 ? 'subir' : 'baixar'} ${v}` : `${n > 0 ? 'Sobe' : 'Baixa'} ${v}`; }).join('; ');
+  const v = STATUS_FX[e.kind] ? `${STATUS_FX[e.kind]} ${quem}${dur}` : `efeito "${e.kind}" em ${quem}${dur}`;
+  return ch ? ch + v : v[0].toUpperCase() + v.slice(1);
+};
+const oQueFaz = m => [MECANICA[m.effect], ...(m.fx || []).map(e => efeitoFx(e) + '.').map(t => t[0].toUpperCase() + t.slice(1))].filter(Boolean).join(' ') || 'Só dano.';
+const FORMA = { melee: 'corpo a corpo', homing: 'segue o alvo', rampage: 'fúria, golpes seguidos', beam: 'feixe em linha reta', projectile: 'projétil', cone: 'cone à frente', circle: 'círculo em volta de quem usa', area: 'área em volta do alvo', dash: 'investida', leap: 'salto', field: 'o campo todo', self: 'em si mesmo', borrow: 'cava e sai embaixo do alvo', trap: 'armadilha' };
+const seg = x => x.toLocaleString('pt-BR') + ' s';
+function renderTms() {
+  const q = $('tbusca').value.trim().toLowerCase(), ty = $('ttipo').value, fo = $('tfonte').value;
+  const pk = q && Object.keys(D.especies).find(id => sp(id).name.toLowerCase() === q || String(id) === q.replace(/^#?0*/, ''));
+  const ts = Object.entries(D.tms || {}).map(([k, t]) => ({ k, t, m: D.golpes[t.move] }))
+    .filter(({ t, m }) => (!ty || m.type === ty) && (!fo || t.fonte === fo) && (pk ? t.dex.includes(+pk) : !q || m.name.toLowerCase().includes(q)))
+    .sort((a, b) => a.m.name.localeCompare(b.m.name));
+  $('tlista').innerHTML = ts.map(({ t, m }) => `<div class="card">
+    <h3>${esc(m.name)}</h3>
+    <p>${tyTag(m.type)} ${CAT[m.category] || m.category} · <b>${esc(FONTE[t.fonte](t))}</b></p>
+    <p>${esc(oQueFaz(m))}</p>
+    <p class="note">Poder ${m.power || '—'} · precisão ${m.accuracy ? m.accuracy + '%' : 'nunca erra'} · recarga ${seg(m.cd)}${m.cast ? ' · preparo ' + seg(m.cast) : ''}<br>Alcance: ${esc(FORMA[m.shape] || m.shape)}${m.range ? ', ' + m.range + ' de distância' : ''}${m.radius ? ', raio ' + m.radius : ''} · ${m.dodge ? 'os selvagens podem esquivar' : 'os selvagens não esquivam'}</p>
+    <details><summary>Aprendem: ${t.dex.length} Pokémon</summary>${t.dex.filter(id => sp(id)).map(id => esc(sp(id).name)).join(', ')}</details>
+  </div>`).join('') || '<p class="empty">Nenhum TM com esse filtro.</p>';
+}
+
 function renderDet() {
   if (!A || sel == null) return;
   const r = A.res[sel], s = sp(sel), l = lucro[sel];
@@ -490,9 +537,9 @@ function renderDetXp() {
 }
 
 function rota() {
-  const v = ['tier', 'ginasios', 'farm', 'xp', 'dex'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'tier';
-  $('golpes').hidden = v === 'farm' || v === 'xp' || v === 'dex'; // no Farm e no XP vale o modo escolhido na Tier list
-  for (const k of ['tier', 'ginasios', 'farm', 'xp', 'dex']) { $('v-' + k).hidden = k !== v; $('n-' + k).toggleAttribute('aria-current', k === v); if (k === v) $('n-' + k).setAttribute('aria-current', 'page'); }
+  const v = ['tier', 'ginasios', 'farm', 'xp', 'dex', 'tm'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'tier';
+  $('golpes').hidden = v === 'farm' || v === 'xp' || v === 'dex' || v === 'tm'; // no Farm e no XP vale o modo escolhido na Tier list
+  for (const k of ['tier', 'ginasios', 'farm', 'xp', 'dex', 'tm']) { $('v-' + k).hidden = k !== v; $('n-' + k).toggleAttribute('aria-current', k === v); if (k === v) $('n-' + k).setAttribute('aria-current', 'page'); }
 }
 
 function pronto(res) {
@@ -542,6 +589,8 @@ for (const k of ['dbusca', 'dtipo', 'dreg']) {
   $(k).addEventListener(k === 'dbusca' ? 'input' : 'change', () => { guardar('pkafk-' + k, $(k).value); renderDex(); });
 }
 renderDex();
+for (const k of ['tbusca', 'ttipo', 'tfonte']) $(k).addEventListener(k === 'tbusca' ? 'input' : 'change', renderTms);
+renderTms();
 $('dlista').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; sel = +b.dataset.id; renderDetDex(); abrirDet(true); });
 $('fnivel').value = ler('pkafk-fnivel') || '';
 $('fnivel').addEventListener('input', () => { guardar('pkafk-fnivel', $('fnivel').value); renderFarm(); });
@@ -590,7 +639,7 @@ function calcular(m) {
   // Aberto como arquivo local, o navegador pode bloquear o worker; aí calcula aqui mesmo.
   try {
     if (!worker) {
-      worker = new Worker('worker.js?v=6');
+      worker = new Worker('worker.js?v=7');
       worker.onmessage = e => { if (e.data.res) recebido(e.data.modo, e.data.res); else if (e.data.modo === modo) mostrarProgresso(e.data.progresso); };
       worker.onerror = e => { e.preventDefault(); worker = { postMessage: d => calcularAqui(d.modo) }; for (const p of pedidos) calcularAqui(p); };
     }
